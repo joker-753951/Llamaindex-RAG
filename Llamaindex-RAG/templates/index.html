@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG 问答系统</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            background-color: #f5f5f5;
+        }
+        .sidebar {
+            width: 25%;
+            background-color: white;
+            border-right: 1px solid #ddd;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+        }
+        .sidebar-section {
+            flex: 1;
+            padding: 15px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            border-bottom: 1px solid #eee;
+        }
+        .sidebar-section:last-child {
+            border-bottom: none;
+        }
+        .main-content {
+            width: 75%;
+            display: flex;
+            flex-direction: column;
+            background-color: white;
+        }
+        .chat-window {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            border-bottom: 1px solid #ddd;
+            background-color: #fafafa;
+        }
+        .input-area {
+            display: flex;
+            padding: 15px;
+            box-sizing: border-box;
+            background-color: white;
+            border-top: 1px solid #ddd;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 12px;
+            margin-right: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .input-area button {
+            padding: 12px 24px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        .input-area button:hover {
+            background-color: #0056b3;
+        }
+        .input-area button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .message-container {
+            margin: 15px 0;
+            display: flex;
+        }
+        .user-message {
+            justify-content: flex-end;
+        }
+        .bot-message {
+            justify-content: flex-start;
+        }
+        .message-bubble {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            word-wrap: break-word;
+            line-height: 1.4;
+        }
+        .user-message .message-bubble {
+            background-color: #007bff;
+            color: white;
+            text-align: right;
+        }
+        .bot-message .message-bubble {
+            background-color: #e9ecef;
+            color: #333;
+            text-align: left;
+        }
+        .thinking-answer-section {
+            display: flex;
+            flex-direction: column;
+            background-color: #f8f9fa;
+            border-radius: 12px;
+            border: 1px solid #dee2e6;
+            padding: 15px;
+            position: relative;
+            margin-bottom: 10px;
+        }
+        .thinking-answer-section::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            height: 1px;
+            background: linear-gradient(to right, transparent, #dee2e6, transparent);
+        }
+        .thinking-part,
+        .answer-part {
+            width: 100%;
+            text-align: left;
+            padding: 10px 0;
+        }
+        .thinking-part {
+            position: relative;
+            z-index: 1;
+            color: #6c757d;
+            font-size: 13px;
+            white-space: pre-wrap;
+        }
+        .answer-part {
+            position: relative;
+            z-index: 1;
+            color: #495057;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .recommendations {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 15px;
+            width: 100%;
+        }
+        .recommendation-item {
+            padding: 10px 12px;
+            background-color: #e7f3ff;
+            border-radius: 8px;
+            border: 1px solid #b3d9ff;
+            width: 100%;
+            text-align: left;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 13px;
+        }
+        .recommendation-item:hover {
+            background-color: #d0e7ff;
+        }
+        .checkbox-group {
+            margin-bottom: 15px;
+        }
+        .checkbox-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #495057;
+        }
+        .sub-checkbox-label {
+            display: block;
+            margin-bottom: 6px;
+            margin-left: 20px;
+            color: #6c757d;
+            font-weight: normal;
+        }
+        .history-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            transition: background-color 0.2s;
+            font-size: 13px;
+        }
+        .history-item:hover {
+            background-color: #e9ecef;
+        }
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            color: #343a40;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 5px;
+        }
+        .system-status {
+            padding: 10px;
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #155724;
+        }
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-section">
+            <div class="section-title">主题选择</div>
+            <div id="checkboxes"></div>
+        </div>
+        <div class="sidebar-section">
+            <div class="section-title">历史记录</div>
+            <div id="history-list"></div>
+        </div>
+    </div>
+    <div class="main-content">
+        <div class="chat-window" id="chat-window">
+            <div class="system-status" id="system-status">
+                🟢 RAG系统已就绪，可以开始提问
+            </div>
+            <div class="message-container bot-message">
+                <div class="message-bubble">
+                    欢迎使用RAG问答系统！我可以帮您解答关于计算机组成原理的问题。
+                </div>
+            </div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="输入您的问题..." onkeydown="handleKeyPress(event)">
+            <button onclick="sendMessage()" id="send-button">发送</button>
+        </div>
+    </div>
+
+    <script>
+        // 创建复选框
+        function createCheckboxes(topicsDict) {
+            const checkboxesDiv = document.getElementById('checkboxes');
+            Object.keys(topicsDict).forEach(mainTopic => {
+                const mainLabel = document.createElement('label');
+                mainLabel.className = 'checkbox-label';
+                mainLabel.textContent = mainTopic;
+
+                const mainCheckbox = document.createElement('input');
+                mainCheckbox.type = 'checkbox';
+                mainCheckbox.name = mainTopic;
+                mainCheckbox.value = mainTopic;
+                mainCheckbox.addEventListener('change', () => {
+                    const subCheckboxes = checkboxesDiv.querySelectorAll(`input[name^="${mainTopic}_"]`);
+                    subCheckboxes.forEach(subCheckbox => {
+                        subCheckbox.checked = mainCheckbox.checked;
+                    });
+                });
+
+                mainLabel.appendChild(mainCheckbox);
+                checkboxesDiv.appendChild(mainLabel);
+
+                topicsDict[mainTopic].forEach(subTopic => {
+                    const subLabel = document.createElement('label');
+                    subLabel.className = 'sub-checkbox-label';
+
+                    const subCheckbox = document.createElement('input');
+                    subCheckbox.type = 'checkbox';
+                    subCheckbox.name = `${mainTopic}_${subTopic}`;
+                    subCheckbox.value = subTopic;
+
+                    subLabel.appendChild(subCheckbox);
+                    subLabel.appendChild(document.createTextNode(subTopic));
+                    checkboxesDiv.appendChild(subLabel);
+                });
+            });
+        }
+
+        // 创建历史记录项
+        function createHistoryItems(historyList) {
+            const historyListDiv = document.getElementById('history-list');
+            historyListDiv.innerHTML = '';
+            
+            if (historyList.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.textContent = '暂无历史记录';
+                emptyMsg.style.color = '#6c757d';
+                emptyMsg.style.fontStyle = 'italic';
+                historyListDiv.appendChild(emptyMsg);
+                return;
+            }
+            
+            historyList.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'history-item';
+                itemDiv.textContent = item;
+                itemDiv.onclick = () => {
+                    document.getElementById('user-input').value = item;
+                    sendMessage();
+                };
+                historyListDiv.appendChild(itemDiv);
+            });
+        }
+
+        // 获取系统状态
+        function checkSystemStatus() {
+            fetch('/system_status')
+                .then(response => response.json())
+                .then(data => {
+                    const statusDiv = document.getElementById('system-status');
+                    if (data.status === '运行中') {
+                        statusDiv.innerHTML = '🟢 RAG系统已就绪，可以开始提问';
+                        statusDiv.style.backgroundColor = '#d4edda';
+                        statusDiv.style.color = '#155724';
+                        statusDiv.style.borderColor = '#c3e6cb';
+                    } else {
+                        statusDiv.innerHTML = '🔴 RAG系统未初始化，请检查服务器日志';
+                        statusDiv.style.backgroundColor = '#f8d7da';
+                        statusDiv.style.color = '#721c24';
+                        statusDiv.style.borderColor = '#f5c6cb';
+                    }
+                })
+                .catch(error => {
+                    console.error('检查系统状态失败:', error);
+                });
+        }
+
+        // 从Flask后端获取主题并创建复选框
+        fetch('/get_topics')
+            .then(response => response.json())
+            .then(data => createCheckboxes(data));
+
+        // 从Flask后端获取历史记录并创建历史项
+        fetch('/get_history')
+            .then(response => response.json())
+            .then(data => createHistoryItems(data));
+
+        // 定期检查系统状态
+        checkSystemStatus();
+        setInterval(checkSystemStatus, 30000); // 每30秒检查一次
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function sendMessage() {
+            const userInput = document.getElementById('user-input');
+            const sendButton = document.getElementById('send-button');
+            const message = userInput.value.trim();
+            
+            if (message === '') return;
+
+            // 禁用输入和按钮
+            userInput.disabled = true;
+            sendButton.disabled = true;
+            sendButton.textContent = '发送中...';
+
+            // 收集选中的复选框
+            const selectedTopics = {};
+            const checkboxes = document.querySelectorAll('#checkboxes input[type="checkbox"]:checked');
+            checkboxes.forEach(checkbox => {
+                const [mainTopic, subTopic] = checkbox.name.split('_');
+                if (!selectedTopics[mainTopic]) {
+                    selectedTopics[mainTopic] = [];
+                }
+                if (subTopic) {
+                    selectedTopics[mainTopic].push(subTopic);
+                } else {
+                    // 如果没有子主题，添加该主主题下的所有子主题
+                    fetch('/get_topics')
+                        .then(response => response.json())
+                        .then(data => {
+                            selectedTopics[mainTopic] = data[mainTopic];
+                        });
+                }
+            });
+
+            // 显示用户消息
+            const chatWindow = document.getElementById('chat-window');
+            const userMessageContainer = document.createElement('div');
+            userMessageContainer.className = 'message-container user-message';
+            
+            const userMessageBubble = document.createElement('div');
+            userMessageBubble.className = 'message-bubble';
+            userMessageBubble.textContent = message;
+            
+            userMessageContainer.appendChild(userMessageBubble);
+            chatWindow.appendChild(userMessageContainer);
+
+            // 清空输入框
+            userInput.value = '';
+
+            // 发送消息和选中的主题到服务器并获取响应
+            fetch('/get_response', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ 
+                    message: message,
+                    selected_topics: selectedTopics 
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                const botMessageContainer = document.createElement('div');
+                botMessageContainer.className = 'message-container bot-message';
+
+                // 思考和回答部分
+                const thinkingAnswerSection = document.createElement('div');
+                thinkingAnswerSection.className = 'thinking-answer-section';
+
+                const thinkingPart = document.createElement('div');
+                thinkingPart.className = 'thinking-part';
+                thinkingPart.textContent = data.thinking;
+
+                const answerPart = document.createElement('div');
+                answerPart.className = 'answer-part';
+                answerPart.textContent = data.answer;
+
+                thinkingAnswerSection.appendChild(thinkingPart);
+                thinkingAnswerSection.appendChild(answerPart);
+
+                botMessageContainer.appendChild(thinkingAnswerSection);
+
+                // 推荐部分
+                const recommendationsSection = document.createElement('div');
+                recommendationsSection.className = 'recommendations';
+                data.recommendations.forEach(recommendation => {
+                    const recommendationItem = document.createElement('div');
+                    recommendationItem.className = 'recommendation-item';
+                    recommendationItem.textContent = recommendation;
+                    recommendationItem.onclick = () => {
+                        document.getElementById('user-input').value = recommendation;
+                        sendMessage();
+                    };
+                    recommendationsSection.appendChild(recommendationItem);
+                });
+                botMessageContainer.appendChild(recommendationsSection);
+
+                chatWindow.appendChild(botMessageContainer);
+
+                // 重新加载历史记录
+                fetch('/get_history')
+                    .then(response => response.json())
+                    .then(historyData => createHistoryItems(historyData));
+
+                chatWindow.scrollTop = chatWindow.scrollHeight; // 滚动到底部
+            })
+            .catch(error => {
+                console.error('发送消息失败:', error);
+                const errorContainer = document.createElement('div');
+                errorContainer.className = 'message-container bot-message';
+                const errorBubble = document.createElement('div');
+                errorBubble.className = 'message-bubble';
+                errorBubble.textContent = '抱歉，发送消息时出现错误，请稍后重试。';
+                errorContainer.appendChild(errorBubble);
+                chatWindow.appendChild(errorContainer);
+                chatWindow.scrollTop = chatWindow.scrollHeight;
+            })
+            .finally(() => {
+                // 重新启用输入和按钮
+                userInput.disabled = false;
+                sendButton.disabled = false;
+                sendButton.textContent = '发送';
+                userInput.focus();
+            });
+        }
+
+        // 页面加载完成后聚焦输入框
+        window.onload = function() {
+            document.getElementById('user-input').focus();
+        };
+    </script>
+</body>
+</html>

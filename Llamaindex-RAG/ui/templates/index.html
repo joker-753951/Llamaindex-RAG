@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"> <!-- 设置字符编码为UTF-8 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- 设置视口以适应不同设备 -->
+    <title>Chat Window</title> <!-- 设置页面标题 -->
+    <style>
+        body {
+            font-family: Arial, sans-serif; /* 设置字体 */
+            margin: 0; /* 去除默认外边距 */
+            padding: 0; /* 去除默认内边距 */
+            display: flex; /* 使用Flexbox布局 */
+            height: 100vh; /* 设置高度为视口高度的100% */
+        }
+        .sidebar {
+            width: 20%; /* 设置侧边栏宽度为20% */
+            background-color: #f4f4f4; /* 设置背景颜色 */
+            border-right: 1px solid #ddd; /* 设置右侧边框 */
+            box-sizing: border-box; /* 包括内边距和边框在内的总宽高 */
+            display: flex;
+            flex-direction: column; /* 设置子元素垂直排列 */
+        }
+        .sidebar-section {
+            flex: 1; /* 占据剩余空间 */
+            padding: 10px; /* 设置内边距 */
+            box-sizing: border-box; /* 包括内边距和边框在内的总宽高 */
+            overflow-y: auto; /* 溢出时显示滚动条 */
+        }
+        .main-content {
+            width: 80%; /* 设置主内容区域宽度为80% */
+            display: flex; /* 使用Flexbox布局 */
+            flex-direction: column; /* 设置子元素垂直排列 */
+        }
+        .chat-window {
+            flex: 1; /* 占据剩余空间 */
+            overflow-y: auto; /* 溢出时显示滚动条 */
+            padding: 10px; /* 设置内边距 */
+            border-bottom: 1px solid #ddd; /* 设置底部边框 */
+        }
+        .input-area {
+            display: flex; /* 使用Flexbox布局 */
+            padding: 10px; /* 设置内边距 */
+            box-sizing: border-box; /* 包括内边距和边框在内的总宽高 */
+        }
+        .input-area input {
+            flex: 1; /* 占据剩余空间 */
+            padding: 10px; /* 设置内边距 */
+            margin-right: 10px; /* 设置右边距 */
+            border: 1px solid #ccc; /* 设置边框 */
+            border-radius: 5px; /* 设置圆角 */
+        }
+        .input-area button {
+            padding: 10px 20px; /* 设置内边距 */
+            border: none; /* 去除边框 */
+            background-color: #007bff; /* 设置背景颜色 */
+            color: white; /* 设置文字颜色 */
+            border-radius: 5px; /* 设置圆角 */
+            cursor: pointer; /* 设置鼠标悬停时的光标样式 */
+        }
+        .input-area button:hover {
+            background-color: #0056b3; /* 设置悬停时的背景颜色 */
+        }
+        .message-container {
+            margin: 10px 0; /* 设置上下外边距 */
+            display: flex; /* 使用Flexbox布局 */
+        }
+        .user-message {
+            justify-content: flex-end; /* 子元素右对齐 */
+        }
+        .bot-message {
+            justify-content: flex-start; /* 子元素左对齐 */
+        }
+        .message-bubble {
+            max-width: 70%; /* 设置最大宽度为父容器的70% */
+            padding: 10px; /* 设置内边距 */
+            border-radius: 15px; /* 设置圆角 */
+            word-wrap: break-word; /* 设置单词换行 */
+        }
+        .user-message .message-bubble {
+            background-color: #dcf8c6; /* 设置用户消息气泡背景颜色 */
+            text-align: right; /* 设置文本右对齐 */
+        }
+        .bot-message .message-bubble {
+            background-color: #e9ecef; /* 设置机器人消息气泡背景颜色 */
+            text-align: left; /* 设置文本左对齐 */
+        }
+        .thinking-answer-section {
+            display: flex; /* 使用Flexbox布局 */
+            flex-direction: column; /* 设置子元素垂直排列 */
+            align-items: center; /* 子元素水平居中 */
+            background-color: #f0f8ff; /* 设置背景颜色 */
+            border-radius: 15px; /* 设置圆角 */
+            border: 1px solid #cceeff; /* 设置边框 */
+            padding: 10px; /* 设置内边距 */
+            position: relative; /* 相对定位 */
+        }
+        .thinking-answer-section::before {
+            content: ''; /* 伪元素内容为空 */
+            position: absolute; /* 绝对定位 */
+            top: 50%; /* 定位到顶部50% */
+            left: 50%; /* 定位到左侧50% */
+            transform: translate(-50%, -50%); /* 移动到中心 */
+            width: 80%; /* 设置宽度 */
+            height: 1px; /* 设置高度 */
+            background-color: #ddd; /* 设置背景颜色 */
+        }
+        .thinking-part,
+        .answer-part {
+            width: 100%; /* 设置宽度 */
+            text-align: center; /* 文本居中 */
+            padding: 5px 0; /* 设置上下内边距 */
+        }
+        .thinking-part {
+            position: relative; /* 相对定位 */
+            z-index: 1; /* 设置堆叠顺序 */
+        }
+        .answer-part {
+            position: relative; /* 相对定位 */
+            z-index: 1; /* 设置堆叠顺序 */
+        }
+        .recommendations {
+            display: flex; /* 使用Flexbox布局 */
+            flex-direction: column; /* 设置子元素垂直排列 */
+            gap: 10px; /* 设置间距 */
+            margin-top: 10px; /* 设置上外边距 */
+            width: 100%; /* 设置宽度 */
+            align-items: center; /* 子元素水平居中 */
+        }
+        .recommendation-item {
+            padding: 10px; /* 设置内边距 */
+            background-color: #f0f8ff; /* 设置背景颜色 */
+            border-radius: 15px; /* 设置圆角 */
+            border: 1px solid #cceeff; /* 设置边框 */
+            width: 90%; /* 设置宽度 */
+            text-align: center; /* 文本居中 */
+        }
+        .checkbox-group {
+            margin-bottom: 10px; /* 设置下外边距 */
+        }
+        .checkbox-label {
+            display: block; /* 设置为块级元素 */
+            margin-bottom: 5px; /* 设置下外边距 */
+        }
+        .history-item {
+            padding: 5px 0; /* 设置上下内边距 */
+            cursor: pointer; /* 设置鼠标悬停时的光标样式 */
+            white-space: nowrap; /* 防止文本换行 */
+            overflow: hidden; /* 隐藏溢出内容 */
+            text-overflow: ellipsis; /* 显示省略号 */
+        }
+        .history-item:hover {
+            background-color: #ddd; /* 设置悬停时的背景颜色 */
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-section">
+            <h3>Select Topics:</h3>
+            <div id="checkboxes"></div>
+        </div>
+        <div class="sidebar-section">
+            <h3>History:</h3>
+            <div id="history-list"></div>
+        </div>
+    </div>
+    <div class="main-content">
+        <div class="chat-window" id="chat-window"></div>
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="Type a message..." onkeydown="handleKeyPress(event)">
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        // Function to create checkboxes based on the dictionary
+        function createCheckboxes(topicsDict) {
+            const checkboxesDiv = document.getElementById('checkboxes');
+            Object.keys(topicsDict).forEach(mainTopic => {
+                const mainLabel = document.createElement('label');
+                mainLabel.className = 'checkbox-label';
+                mainLabel.textContent = mainTopic;
+
+                const mainCheckbox = document.createElement('input');
+                mainCheckbox.type = 'checkbox';
+                mainCheckbox.name = mainTopic;
+                mainCheckbox.value = mainTopic;
+                mainCheckbox.addEventListener('change', () => {
+                    const subCheckboxes = checkboxesDiv.querySelectorAll(`input[name^="${mainTopic}_"]`);
+                    subCheckboxes.forEach(subCheckbox => {
+                        subCheckbox.checked = mainCheckbox.checked;
+                    });
+                });
+
+                mainLabel.appendChild(mainCheckbox);
+                checkboxesDiv.appendChild(mainLabel);
+
+                topicsDict[mainTopic].forEach(subTopic => {
+                    const subLabel = document.createElement('label');
+                    subLabel.className = 'checkbox-label';
+                    subLabel.style.marginLeft = '20px'; // Indent subtopics
+
+                    const subCheckbox = document.createElement('input');
+                    subCheckbox.type = 'checkbox';
+                    subCheckbox.name = `${mainTopic}_${subTopic}`;
+                    subCheckbox.value = subTopic;
+
+                    subLabel.appendChild(subCheckbox);
+                    subLabel.appendChild(document.createTextNode(subTopic));
+                    checkboxesDiv.appendChild(subLabel);
+                });
+            });
+        }
+
+        // Function to create history items based on the list
+        function createHistoryItems(historyList) {
+            const historyListDiv = document.getElementById('history-list');
+            historyList.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'history-item';
+                itemDiv.textContent = item;
+                itemDiv.onclick = () => {
+                    document.getElementById('user-input').value = item;
+                    sendMessage();
+                };
+                historyListDiv.appendChild(itemDiv);
+            });
+        }
+
+        // Fetch topics from Flask backend and create checkboxes
+        fetch('/get_topics')
+            .then(response => response.json())
+            .then(data => createCheckboxes(data));
+
+        // Fetch history from Flask backend and create history items
+        fetch('/get_history')
+            .then(response => response.json())
+            .then(data => createHistoryItems(data));
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function sendMessage() {
+            const userInput = document.getElementById('user-input').value;
+            if (userInput.trim() === '') return;
+
+            // Collect selected checkboxes
+            const selectedTopics = {};
+            const checkboxes = document.querySelectorAll('#checkboxes input[type="checkbox"]:checked');
+            checkboxes.forEach(checkbox => {
+                const [mainTopic, subTopic] = checkbox.name.split('_');
+                if (!selectedTopics[mainTopic]) {
+                    selectedTopics[mainTopic] = [];
+                }
+                if (subTopic) {
+                    selectedTopics[mainTopic].push(subTopic);
+                } else {
+                    // If no subTopic, add all subtopics under this main topic
+                    fetch('/get_topics')
+                        .then(response => response.json())
+                        .then(data => {
+                            selectedTopics[mainTopic] = data[mainTopic];
+                        });
+                }
+            });
+
+            // Display user message
+            const chatWindow = document.getElementById('chat-window');
+            const userMessageContainer = document.createElement('div');
+            userMessageContainer.className = 'message-container user-message';
+            
+            const userMessageBubble = document.createElement('div');
+            userMessageBubble.className = 'message-bubble';
+            userMessageBubble.textContent = userInput;
+            
+            userMessageContainer.appendChild(userMessageBubble);
+            chatWindow.appendChild(userMessageContainer);
+
+            // Clear input field
+            document.getElementById('user-input').value = '';
+
+            // Send message and selected topics to server and get response
+            fetch('/get_response', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ 
+                    message: userInput,
+                    selected_topics: selectedTopics 
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                const botMessageContainer = document.createElement('div');
+                botMessageContainer.className = 'message-container bot-message';
+
+                // Thinking and Answer section
+                const thinkingAnswerSection = document.createElement('div');
+                thinkingAnswerSection.className = 'thinking-answer-section';
+
+                const thinkingPart = document.createElement('div');
+                thinkingPart.className = 'thinking-part';
+                thinkingPart.textContent = data.thinking;
+
+                const answerPart = document.createElement('div');
+                answerPart.className = 'answer-part';
+                answerPart.textContent = data.answer;
+
+                thinkingAnswerSection.appendChild(thinkingPart);
+                thinkingAnswerSection.appendChild(answerPart);
+
+                botMessageContainer.appendChild(thinkingAnswerSection);
+
+                // Recommendations section
+                const recommendationsSection = document.createElement('div');
+                recommendationsSection.className = 'recommendations';
+                data.recommendations.forEach(recommendation => {
+                    const recommendationItem = document.createElement('div');
+                    recommendationItem.className = 'recommendation-item';
+                    recommendationItem.textContent = recommendation;
+                    recommendationsSection.appendChild(recommendationItem);
+                });
+                botMessageContainer.appendChild(recommendationsSection);
+
+                chatWindow.appendChild(botMessageContainer);
+
+                chatWindow.scrollTop = chatWindow.scrollHeight; // Scroll to bottom
+            });
+        }
+    </script>
+</body>
+</html>
+
+
+
